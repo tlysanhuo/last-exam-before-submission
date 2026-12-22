@@ -2,25 +2,55 @@
 
 **LEBS · 投稿前的最后一场考试**
 
-从 PDF 或 CSV 检查曲线和散点的随机流匹配、成绩表的等权均值与固定偏移。提供对照材料后，还能检查替换基线会不会改变第一名，并逐条核对指定的提升幅度和配置值。
+A local paper-auditing CLI and [Agent Skill](SKILL.md) for Codex and Claude Code. Check plots, scores, baseline rankings and experiment settings. Reports are in Chinese.
 
-2026 年 12 月，ETH Zürich SRI Lab 检查了 ICLR 2027 的全部 42,705 篇投稿，发现一批论文把随机数生成器的输出画成了实验结果，而且能用 `np.random.seed(42)` 这类常见种子逐点复现（[Numerical Irregularities in ICLR 2027 Submissions](https://www.sri.inf.ethz.ch/blog/iclr2027-irregularities)）。ETH 公开了方法和案例，没有公开检测代码。本项目独立实现了随机数检查。
+用一张成绩表就能试跑。示例论文写着“准确率高 3.5 个百分点”，表内两行相减只有 1.5。再把基线换回对照表的数值，第一名也变了。LEBS 把原始数字、计算条件与待核项写进同一份报告。
 
-**命中只说明图上的数字与某条随机流吻合，不说明原因。** 声明过的模拟、示意图、绘图抖动都会命中，是否有问题需要对照图注和正文由人判断。
+**输出是供人复查的证据。** 公开披露的模拟、图表抖动、加权方式和重跑条件都可能解释差异。未命中也不能证明数据真实。CLI 在本地处理材料，Agent 的公开检索能力取决于宿主环境。
 
-## 安装和使用
+## 安装为 Skill
 
-需要 Python 3.10 以上。安装后可用短命令 `lebs`，原命令 `paper-audit` 继续可用。
+仓库根目录就是一个完整的 Skill。选择下列一种安装路径，目录名保持为 `lebs`。已有同名目录时先检查本地修改。以下命令适用于 macOS 和 Linux，需 Git、Python 3.10 或以上版本，推荐 Python 3.12。
 
 ```bash
-pip install -e .
-lebs paper.pdf -o out/paper            # 一篇论文
-paper-audit paper.pdf --pages 6,9 -o out/p9   # 只查指定页
-paper-audit papers/ -o out/batch              # 目录下所有 PDF
-paper-audit curves.csv -o out/mine            # 自己的数据：第一列是步数，其余每列一条曲线
+# Codex
+LEBS_DIR="$HOME/.agents/skills/lebs"
+# Claude Code 用户将上一行替换为 LEBS_DIR="$HOME/.claude/skills/lebs"
+
+git clone https://github.com/tlysanhuo/last-exam-before-submission.git "$LEBS_DIR" &&
+python3 -m venv "$LEBS_DIR/.venv" &&
+"$LEBS_DIR/.venv/bin/python" -m pip install "$LEBS_DIR"
 ```
 
-输出目录必须是新目录。打开 `report.md` 查看各规则的覆盖范围及待核项目。`report.json` 包含输入哈希、选项、每条随机流命中的复现代码与表格数值。`evidence.csv` 便于分发复核任务。读取失败的文件在报告中单列，其他文件仍会处理，进程最终返回 2。未执行、未核验与已执行但未发现差异分开记录。
+新开会话并附上论文。Codex 可用 `$lebs`，Claude Code 可用 `/lebs`。例如：
+
+> $lebs 检查我附的论文和对照表。先看哪些排名会因基线变动而改变，给出页码、复算和替代解释。
+
+> /lebs 请在本地核查当前未投稿的论文，不联网。检查关键均值和图表，明确哪些项目未能核验。
+
+技能入口见 [SKILL.md](SKILL.md)。安装位置见 [Codex 文档](https://developers.openai.com/codex/skills/) 和 [Claude Code 文档](https://code.claude.com/docs/en/skills)。处理保密稿件前应确认宿主的数据处理权限。
+
+## 单独使用命令行
+
+不需要 Agent 或模型密钥。已按上文安装时，在终端执行 `source "$LEBS_DIR/.venv/bin/activate"` 和 `cd "$LEBS_DIR"` 即可跳到示例。只安装 CLI 时运行以下命令。
+
+```bash
+git clone https://github.com/tlysanhuo/last-exam-before-submission.git
+cd last-exam-before-submission
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+lebs --help
+```
+
+```bash
+lebs paper.pdf -o out/paper            # 一篇论文
+lebs paper.pdf --pages 6,9 -o out/p9   # 只查指定页
+lebs papers/ -o out/batch              # 目录下所有 PDF 和 CSV
+lebs curves.csv -o out/mine            # 第一列是步号，其余每列一条曲线
+```
+
+兼容原命令 `paper-audit`。输出目录必须是新目录。打开 `report.md` 查看各规则的覆盖范围及待核项目。`report.json` 包含输入哈希、选项、每条随机流命中的复现代码与表格数值。`evidence.csv` 便于分发复核任务。读取失败的文件在报告中单列，其他文件仍会处理，进程最终返回 2。未执行、未核验与已执行但未发现差异分开记录。
 
 ## 试跑一份含五处疑点的合成示例
 
@@ -110,7 +140,9 @@ paper-audit paper.pdf --confirm-prefix -o out/curves
 - 发现问题后，先联系作者或会议，给对方解释的机会。
 - 依赖的 PyMuPDF 采用 AGPL 许可，再分发时请留意。
 
-## 引用
+## 方法背景
+
+随机数筛查受以下公开报告启发。项目独立实现了随机流搜索和证据核对。
 
 N. Mündler, J. Dekoninck, M. Vechev. [Numerical Irregularities in ICLR 2027 Submissions](https://www.sri.inf.ethz.ch/blog/iclr2027-irregularities). SRI Lab, ETH Zürich, 2026-12-18.
 

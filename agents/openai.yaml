@@ -1,0 +1,4 @@
+interface:
+  display_name: "LEBS · Last Exam Before Submission"
+  short_description: "核查论文图表、基线排名、实验声明和代码配置，生成本地证据报告"
+  default_prompt: "用 $lebs 检查这篇论文，优先核对可能改变主结论的图表，并列出复算依据和仍缺的材料。"
