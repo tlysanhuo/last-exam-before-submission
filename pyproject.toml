@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "paper-audit"
+version = "0.1.0"
+description = "Screen plotted results in papers for values that match seeded random-number streams"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = ["numpy>=1.26", "scipy>=1.11", "pymupdf>=1.24.3"]
+
+[project.scripts]
+paper-audit = "paper_audit.scan:main"
+
+[tool.setuptools.packages.find]
+include = ["paper_audit*"]
