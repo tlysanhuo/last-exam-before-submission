@@ -7,3 +7,4 @@ dist/
 out/
 runs/
 .DS_Store
+.omc/
