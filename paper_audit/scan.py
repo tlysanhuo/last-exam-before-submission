@@ -176,7 +176,7 @@ def scan(
             )
         doc["findings"].sort(key=lambda h: (list(TIERS).index(h["tier"]), h["log10_p"]))
     return dict(
-        tool=f"paper-audit {__version__}",
+        tool=f"LEBS {__version__}",
         display_name=DISPLAY_NAME,
         numpy=np.__version__,
         seeds=len(set(k[1] for k in bank.keys)) if bank else 0,
