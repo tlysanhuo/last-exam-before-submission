@@ -1,0 +1,13 @@
+[
+  {
+    "file": "paper.csv", "where": "示例摘要", "kind": "gain",
+    "statement": "Variant 比 Standard 的 Accuracy 高 3.5 个百分点。",
+    "method": "Variant", "baseline": "Standard", "column": "Accuracy",
+    "direction": "max", "unit": "points", "value": "3.5"
+  },
+  {
+    "file": "paper.csv", "where": "示例实验设置", "kind": "setting",
+    "statement": "批量大小设为 32。",
+    "source": "config.py", "name": "batch_size", "value": 32
+  }
+]

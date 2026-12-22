@@ -5,13 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "paper-audit"
 version = "0.1.0"
-description = "Screen plotted results in papers for values that match seeded random-number streams"
+description = "Last Exam Before Submission — check plotted random streams, score tables, reference baselines and declared experiment settings"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 dependencies = ["numpy>=1.26", "scipy>=1.11", "pymupdf>=1.24.3"]
 
 [project.scripts]
+lebs = "paper_audit.scan:main"
 paper-audit = "paper_audit.scan:main"
 
 [tool.setuptools.packages.find]
