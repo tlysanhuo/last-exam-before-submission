@@ -49,7 +49,7 @@ class Pdf(unittest.TestCase):
             self.assertEqual(strip, [("default_rng.normal", 11, "axis")])
             text = (tmp / "out" / "report.md").read_text()
             self.assertIn("完整重建", text)
-            self.assertIn("不说明原因", text)
+            self.assertIn("怎么读这份报告", text)
             ns = {}
             exec(next(h for h in good["findings"] if h["series"] == "曲线 2")["replay"], ns)
             self.assertTrue(np.allclose(ns["z"], np.random.RandomState(123).randn(200)[100:]))

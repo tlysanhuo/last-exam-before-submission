@@ -120,7 +120,7 @@ def setting(item, root):
             inferred=False,
             source_sha256=hashlib.sha256(data).hexdigest(),
             literal=actual,
-            observation=f"{name} 声明值 {expected!r}，源码顶层字面量 {actual!r}。实际运行值待日志确认。",
+            observation=f"{name} 声明值 {expected!r}，源码顶层字面量 {actual!r}。",
         )
     raise ValueError("只核对单一顶层常量，动态配置或条件赋值需提供运行记录")
 

@@ -1,38 +1,19 @@
-# Last Exam Before Submission
+# LEBS · 投稿前的最后一场考试
 
-**LEBS · 投稿前的最后一场考试**
+**Last Exam Before Submission** 在本地核查论文里的图、表和实验声明，列出疑点，生成一份能逐条复算的中文报告。可以当命令行用，也可以作为 Codex 和 Claude Code 的 [Skill](SKILL.md)。
 
-A local paper-auditing CLI and [Agent Skill](SKILL.md) for Codex and Claude Code. Check plots, scores, baseline rankings and experiment settings. Reports are in Chinese.
+| 查什么 | 能发现的疑点 |
+|---|---|
+| 曲线和散点 | 图上的“实验结果”与 `np.random.seed(42)` 这类固定种子的随机数逐点吻合 |
+| 成绩表 | 平均分与各分项对不上；两行在每一列都相差同一个数，或完全相同 |
+| 基线 | 引用的基线与原论文的数值不同，换回去后第一名是否改变 |
+| 声明 | 正文写的提升幅度与表格不符，写的超参数与代码里的不符 |
 
-用一张成绩表就能试跑。示例论文写着“准确率高 3.5 个百分点”，表内两行相减只有 1.5。再把基线换回对照表的数值，第一名也变了。LEBS 把原始数字、计算条件与待核项写进同一份报告。
+2026 年 12 月，ETH Zürich SRI Lab 检查了 ICLR 2027 的 42,705 篇投稿，发现有论文把随机数生成器的输出画成了实验结果（[报告原文](https://www.sri.inf.ethz.ch/blog/iclr2027-irregularities)）。报告公开了方法和案例，没有公开检测代码。LEBS 按其中的描述独立实现了随机数检查，并增加了表格、基线和声明的核对。
 
-**输出是供人复查的证据。** 公开披露的模拟、图表抖动、加权方式和重跑条件都可能解释差异。未命中也不能证明数据真实。CLI 在本地处理材料，Agent 的公开检索能力取决于宿主环境。
+## 快速开始
 
-## 安装为 Skill
-
-仓库根目录就是一个完整的 Skill。选择下列一种安装路径，目录名保持为 `lebs`。已有同名目录时先检查本地修改。以下命令适用于 macOS 和 Linux，需 Git、Python 3.10 或以上版本，推荐 Python 3.12。
-
-```bash
-# Codex
-LEBS_DIR="$HOME/.agents/skills/lebs"
-# Claude Code 用户将上一行替换为 LEBS_DIR="$HOME/.claude/skills/lebs"
-
-git clone https://github.com/tlysanhuo/last-exam-before-submission.git "$LEBS_DIR" &&
-python3 -m venv "$LEBS_DIR/.venv" &&
-"$LEBS_DIR/.venv/bin/python" -m pip install "$LEBS_DIR"
-```
-
-新开会话并附上论文。Codex 可用 `$lebs`，Claude Code 可用 `/lebs`。例如：
-
-> $lebs 检查我附的论文和对照表。先看哪些排名会因基线变动而改变，给出页码、复算和替代解释。
-
-> /lebs 请在本地核查当前未投稿的论文，不联网。检查关键均值和图表，明确哪些项目未能核验。
-
-技能入口见 [SKILL.md](SKILL.md)。安装位置见 [Codex 文档](https://developers.openai.com/codex/skills/) 和 [Claude Code 文档](https://code.claude.com/docs/en/skills)。处理保密稿件前应确认宿主的数据处理权限。
-
-## 单独使用命令行
-
-不需要 Agent 或模型密钥。已按上文安装时，在终端执行 `source "$LEBS_DIR/.venv/bin/activate"` 和 `cd "$LEBS_DIR"` 即可跳到示例。只安装 CLI 时运行以下命令。
+需要 Git 和 Python 3.10 以上，以下命令适用于 macOS 和 Linux。不需要模型密钥。
 
 ```bash
 git clone https://github.com/tlysanhuo/last-exam-before-submission.git
@@ -40,112 +21,115 @@ cd last-exam-before-submission
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e .
-lebs --help
 ```
+
+**示例一：一条用随机数画出来的曲线。** [curve.csv](examples/curve.csv) 是一条平滑上升的曲线，加上种子 42 的随机噪声。
 
 ```bash
-lebs paper.pdf -o out/paper            # 一篇论文
-lebs paper.pdf --pages 6,9 -o out/p9   # 只查指定页
-lebs papers/ -o out/batch              # 目录下所有 PDF 和 CSV
-lebs curves.csv -o out/mine            # 第一列是步号，其余每列一条曲线
+lebs examples/curve.csv -o out/curve
 ```
 
-兼容原命令 `paper-audit`。输出目录必须是新目录。打开 `report.md` 查看各规则的覆盖范围及待核项目。`report.json` 包含输入哈希、选项、每条随机流命中的复现代码与表格数值。`evidence.csv` 便于分发复核任务。读取失败的文件在报告中单列，其他文件仍会处理，进程最终返回 2。未执行、未核验与已执行但未发现差异分开记录。
+报告会指出噪声来自哪个生成器、哪个种子、从第几个随机数开始：
 
-## 试跑一份含五处疑点的合成示例
+| 位置 | 证据档次 | 吻合的随机流 | 点数 | 相关系数 |
+|---|---|---|---:|---:|
+| reward | 完整重建 | np.random.default_rng(42) 的正态随机数，第 0 个起，未平滑 | 200 | 1.0000 |
 
-在仓库根目录运行。示例材料均为合成数据，可直接打开 [成绩表](examples/paper.csv)、[对照表](examples/reference.csv) 和 [主张清单](examples/claims.json)。
+**示例二：一张有五处疑点的成绩表。** 材料是合成的：[成绩表](examples/paper.csv)、[对照表](examples/reference.csv)、[声明清单](examples/claims.json)和[配置文件](examples/config.py)。
 
 ```bash
-paper-audit examples/paper.csv --reference examples/reference.csv \
-  --tables-only --claims examples/claims.json --project examples -o out/my-first-review
+lebs examples/paper.csv --reference examples/reference.csv \
+  --claims examples/claims.json --project examples --tables-only -o out/table
 ```
 
-- 表内 Variant 的四项数值比 Standard 各高 1.5，等权均值 73.575，印刷值为 75.6。另一行 72.075 显示为 72.1 在舍入范围内。
-- 对照表的列顺序不同。按名称对齐后，若把 Standard 的 Accuracy 从 73.2 换回 75.1，第一名从 Variant 变为 Standard。确认版本和评测设置一致后，才有理由使用这项比较。
-- 清单中的提升幅度 3.5 与表内差值 1.5 不符。配置文件里 batch_size 的字面量为 16，清单声明 32。静态检查不能确定实际生效值。
-
-## 表格、对照与指定主张
-
-```bash
-paper-audit paper.pdf --pages 14 --tables-only -o out/table
-paper-audit scores.csv --reference prior.csv --direction 'Loss=min' -o out/compare
-paper-audit paper.pdf --confirm-prefix -o out/curves
-```
-
-1. **成绩表输入**。CSV 第一列标题为 Method、Model、System、Algorithm、方法、模型或算法时自动识别，其他 CSV 默认按曲线读取。非标准标题可用 `--tables-only` 将所有输入 CSV 当成绩表，或指定 `paper-audit data.csv --table data.csv -o out/custom`。每个 Avg、Mean、Average、均值或平均值列汇总前一组数字。请把参数量等无关列移出组。带缺测、混合单位、非纯数字的行会跳过。
-2. **PDF 分组**。按均值列的位置和相邻表头切分，检查列对齐和其他行是否支持该分组。PDF 坐标从左上角计，单位为 pt。只支持能提取文字且有清晰均值列的表格。多行表头、跨页、多栏、加权均值会误报或漏报。可另附人工核对过的 CSV。若整张表的均值都错，缺少推断分组的依据，也可能被跳过。
-3. **对照规则**。均值容差取报告值的半个末位单位加各分项半个末位单位的均值。行间比对至少需要四项，检查不同方法的固定差值与逐项相同。`--reference` 可重复指定本地 CSV 或 PDF，仅用于对照，页码筛选也作用于对照 PDF。要求方法名及整组列名能唯一对齐。逐个替换超出舍入容差的基线值，按表头 ↑、↓ 或 `--direction 列名=max|min` 核对第一名和并列。缺少方向、方向冲突或表内缺行时不作排名判断。
-4. **主张清单**。由复核人摘录原文、填写页码和唯一的输入文件名，程序不自动验证摘录。gain 的 points 使用原表单位，表内写 0.8 到 0.9 时填 0.1。若写 80 到 90 则填 10。relative_percent 以正基线为分母。使用字符串保留末尾零。setting 仅核对 `--project` 下指定 Python 文件的单一顶层常量赋值，不导入或运行被查项目。重复定义、动态表达式和无法对齐的记录标为未核验。
-5. **随机流复核**。`--confirm-prefix` 对命中的曲线只取前 70% 重新搜索，记录是否仍选中同一生成器、种子、起点与滤波类型。前段重搜与全序列筛查共享数据，这不是独立盲测。该选项增加计算量，不改变原始分档。
-
-## 曲线与散点的四档证据
-
-| 档次 | 含义 |
+| 疑点 | 报告里的依据 |
 |---|---|
-| 完整重建 | 全序列搜索候选后，前 70% 拟合，后 30% 误差低于噪声标准差的 2%，各点偏差均不超过该尺度的 10%，换种子误差超过 20 倍。散点按未解释比例判定 |
-| 随机流匹配 | 去掉趋势后的波动与随机流高度相关，但没有还原出完整的生成公式 |
-| 部分匹配 | 相关显著但不高，可能只有一部分点来自该随机流 |
-| 单轴吻合 | 散点只有一个坐标吻合。分类图为避免重叠加的随机抖动就是这样，通常没有问题 |
+| 平均分不对 | Variant 印的是 75.6，四项等权平均是 73.575 |
+| 整行平移 | Variant 的四项都恰好比 Standard 高 1.5 |
+| 基线变低 | Standard 的 Accuracy 在对照表里是 75.1，这里写成 73.2；换回去，第一名由 Variant 变为 Standard |
+| 提升幅度不符 | 声明提升 3.5 个百分点，表内只差 1.5 |
+| 超参数不符 | 声明 batch size 为 32，配置文件里是 16 |
 
-随机流筛查的阈值为校正后 log10 分值不高于 −3。该值使用近似统计假设，不等同于实际误报率或个人造假概率。
+## 检查自己的论文
 
-## 随机流检查范围
+```bash
+lebs paper.pdf -o out/paper                    # 整篇论文
+lebs paper.pdf --pages 6,9-11 -o out/pages     # 只查指定页
+lebs papers/ -o out/batch                      # 目录下所有 PDF 和 CSV
+lebs curves.csv -o out/curves                  # 第一列是步数，其余每列一条曲线
+lebs scores.csv --reference prior.csv --direction 'Loss=min' -o out/compare
+```
 
-- **输入**：PDF 里的矢量折线和散点标记，或 CSV。
-- **随机数**：NumPy 的 `default_rng`、`RandomState`（即 `np.random.seed`）和 Python 的 `random`，正态与均匀分布。
-- **种子**：0 至 100，加上 26 个常见取值（123、1234、2020 至 2028、3407 等）。`--seeds` 可追加。
-- **起始位置**：每条随机流的前 4,096 个随机数内的任意位置。
-- **趋势**：不需要事先知道。平滑趋势（指数饱和、逻辑斯蒂、多项式）和最多两处转折的分段线性趋势会被自动去除。
-- **噪声处理**：原始噪声、指数滑动平均（权重自动估计）、一阶自回归、3 至 9 点滑动平均、累加成随机游走、幅度随时间衰减。
-- **多次运行**：同色曲线两两相减后再查，用来发现“细线等于粗线加噪声”的假重复实验。
-- **散点**：横坐标命中后，接着检查同一个生成器随后的输出能否解释纵坐标。
+PDF 会同时检查图和表。CSV 的第一列标题是 Method、Model、方法、模型等名称时按成绩表读取，否则按曲线读取。
 
-## 随机流检查方法
+| 选项 | 作用 |
+|---|---|
+| `--reference 文件` | 对照用的 CSV 或 PDF，可重复 |
+| `--direction 列名=max` 或 `=min` | 指标越大越好还是越小越好；表头带 ↑ 或 ↓ 时不用写 |
+| `--tables-only` | 只查表格，跳过较慢的随机数搜索；输入的 CSV 都按成绩表读取 |
+| `--table 文件` | 把指定的 CSV 当成绩表读取 |
+| `--claims 文件` | 要核对的声明清单，[写法见此](references/review.md) |
+| `--project 目录` | 声明清单引用的代码目录，只读取，不运行 |
+| `--seeds 7777,31415` | 在默认种子之外追加 |
+| `--confirm-prefix` | 对命中的曲线只用前 70% 再搜一次，看结果是否一致 |
 
-1. **提取**。从 PDF 取出折线顶点和标记中心，保留绘制顺序。
-2. **去趋势**。曲线写成“趋势 + 幅度 × 滤波后的噪声”。先在观测一侧把滤波还原（差分，或对指数滑动平均取 `y[i] − w·y[i−1]`），再投影掉一组平滑基函数。
-3. **搜索**。用快速傅里叶变换把剩下的波动与每条随机流的每个起始位置做相关。
-4. **校正**。对最好的候选精确计算偏相关。根据自相关近似估计有效自由度，按尝试过的窗口总数和本次检查的序列总数校正。
-5. **分档**。对命中的曲线拟合完整的生成公式，在后 30% 上做外推检查，并换种子做对照。
+输出目录必须是新目录，里面有三份文件：
 
-## 验证
+- `report.md`：供阅读，写明每项检查实际覆盖了多少、跳过了什么。
+- `report.json`：全部数值、输入文件哈希，以及每条随机数命中的复现代码。
+- `evidence.csv`：疑点清单，便于分工复核。
 
-合成测试（`python -m unittest discover tests`）覆盖表格分组、基线替换、声明与静态配置、前段重搜和以下随机流场景。
+有文件读取失败时，其余文件照常检查，命令返回 2。
 
-- 按 ETH 报告描述的配方生成 9 类曲线和 2 类散点，全部命中并报出正确的种子和起始位置。
-- 把同样的配方换成不在列表里的种子，重复多轮，没有误报。
-- 改动一个点后，不再判为完整重建。
+## 作为 Skill 使用
 
-早期随机流算法在真实 PDF 上的测试（仅针对随机流检查）：
+仓库本身就是一个完整的 Skill，装到对应目录即可。目录名保持为 `lebs`。
 
-- ETH 报告的第一个案例（arXiv:2610.17953v1 第 9 页，作者已公开更正）：24 条曲线全部命中，其中 18 条细线与粗线之差被完整重建，全部指向 `default_rng(7)` 的连续区块。
-- 另外 117 篇论文的 510 条序列：2 篇命中，人工查看后都是分类图上的随机抖动，属于良性情况，现在标为“单轴吻合”。
+```bash
+# Claude Code
+LEBS_DIR="$HOME/.claude/skills/lebs"
+# Codex 用户改用：LEBS_DIR="$HOME/.agents/skills/lebs"
 
-这些数字来自小样本，不能当作漏报率和误报率。更大规模的验证还没有做。
+git clone https://github.com/tlysanhuo/last-exam-before-submission.git "$LEBS_DIR" &&
+python3 -m venv "$LEBS_DIR/.venv" &&
+"$LEBS_DIR/.venv/bin/python" -m pip install "$LEBS_DIR"
+```
 
-## 查不出来的情况
+新开会话，附上论文，然后直接说要查什么。Claude Code 用 `/lebs`，Codex 用 `$lebs`：
 
-- 位图（PNG、JPEG）里的曲线。
-- 列表之外的种子或生成器（PyTorch、R、MATLAB），以及没有设种子的随机数。
-- 来源不明但内部自洽的手工数字，以及未公开的失败实验。
-- 被绘图库简化过、横向间距不均匀的折线（报告会注明已跳过）。
-- 少于 24 个点的序列。
+> /lebs 检查这篇论文和对照表。先看哪些排名会因为基线变动而改变，给出页码和复算过程。
 
-**未命中不代表数据真实。**
+> /lebs 这篇还没投稿，请不要联网。检查平均分和曲线，并说明哪些内容没能核验。
 
-## 使用时请注意
+命令行工具只在本地读取文件，不联网。作为 Skill 使用时，论文内容会经过 Codex 或 Claude Code，处理保密稿件前请先确认它们的数据政策。安装位置见 [Claude Code 文档](https://code.claude.com/docs/en/skills)和 [Codex 文档](https://developers.openai.com/codex/skills/)。
 
-- 结论要回到原文核对：图注是否说明是示意图或模拟，正文是否把它当作实验结果。
-- 发现问题后，先联系作者或会议，给对方解释的机会。
-- 依赖的 PyMuPDF 采用 AGPL 许可，再分发时请留意。
+## 随机数疑点的分档
 
-## 方法背景
+| 证据档次 | 含义 |
+|---|---|
+| 完整重建 | 用前 70% 的点拟合，后 30% 几乎分毫不差，换一个种子就对不上。散点则是每个坐标都吻合 |
+| 随机流匹配 | 去掉趋势后的波动与随机数高度相关，但没有还原出完整公式 |
+| 部分匹配 | 相关显著但不高，可能只有一部分点来自这串随机数 |
+| 单轴吻合 | 散点只有一个坐标吻合，多半是为避免重叠加的绘图抖动 |
 
-随机数筛查受以下公开报告启发。项目独立实现了随机流搜索和证据核对。
+默认搜索 127 个常见种子（0 至 100，以及 123、1234、2020 至 2028、3407 等），覆盖 NumPy 的 `default_rng`、`RandomState` 和 Python 的 `random`。趋势拟合、平滑还原、判定阈值和表格规则见[检查方法](references/method.md)。
 
-N. Mündler, J. Dekoninck, M. Vechev. [Numerical Irregularities in ICLR 2027 Submissions](https://www.sri.inf.ethz.ch/blog/iclr2027-irregularities). SRI Lab, ETH Zürich, 2026-12-18.
+## 支持的输入
 
-## 许可
+- **曲线和散点**：PDF 里的矢量图，或 CSV；每条至少 24 个点，横向间距均匀。
+- **表格**：PDF 里能提取文字、带均值列的单行表头表格。其他表格抄成 CSV 即可检查。
+- **代码**：Python 文件里的顶层常量。
 
-MIT
+## 验证情况
+
+- **合成数据**：9 类曲线和 2 类散点全部命中，种子和起始位置正确；换成列表外的种子，多轮测试没有误报。表格、基线和声明核对也有对应测试。
+- **ETH 报告的第一个案例**（arXiv:2610.17953v1 第 9 页，作者已公开更正）：24 条曲线全部命中，18 条细线与粗线之差被完整重建，全部指向 `default_rng(7)`。
+- **另外 117 篇论文的 510 条曲线和散点序列**（早期版本，仅随机数检查）：2 篇命中，人工查看后都是正常的绘图抖动，现在归为“单轴吻合”。
+
+运行测试：`python -m unittest discover tests`
+
+## 引用与许可
+
+方法背景：N. Mündler, J. Dekoninck, M. Vechev. [Numerical Irregularities in ICLR 2027 Submissions](https://www.sri.inf.ethz.ch/blog/iclr2027-irregularities). SRI Lab, ETH Zürich, 2026-12-18.
+
+本项目采用 MIT 许可。依赖的 PyMuPDF 采用 AGPL 许可，再分发时请留意。

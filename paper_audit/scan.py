@@ -230,13 +230,10 @@ def markdown(report):
         f"{report['tool']} · 比对 {report['streams']} 条随机流（{report['seeds']} 个种子，每条前 "
         f"{report['draws_per_stream']} 个随机数）· 共检查 {report['series_searched']} 条序列",
         "",
-        "**命中只说明图上的数字与某条随机流吻合，不说明原因。** 声明过的模拟、示意图和绘图抖动都会命中，"
-        "需要对照图注和正文人工判断。未命中也不代表数据真实：位图、冷门种子、手工输入的数字都查不出来。",
-        "",
     ]
     if report["tables_only"]:
         out = [out[0], "", report["tool"] + " · 仅核查表格及指定主张，未搜索随机流。", ""]
-    out += ["等权均值为对照假设。PDF 表格按位置推断，需核对列名和实际口径。未执行的检查不计为通过。", ""]
+    out += ["均值按等权计算，PDF 表格按位置分组。", ""]
     out += review.claim_text(report)
     refs = any(d["role"] == "reference" for d in report["documents"])
     for d in report["documents"]:
@@ -277,10 +274,9 @@ def markdown(report):
         "散点则是每个坐标都与随机数逐点对应。",
         "- **随机流匹配**：去掉趋势后的波动与随机流高度相关，但没有还原出完整的生成公式。",
         "- **部分匹配**：相关显著但不高，可能只有一部分点来自该随机流。",
-        "- **单轴吻合**：散点只有一个坐标与随机流吻合。分类图为避免重叠加的随机抖动就是这样，通常没有问题；"
-        "需要确认吻合的那个轴不是数据轴。",
-        f"- 随机流阈值为 10^{THRESHOLD:g}。该筛查值使用近似校正，不能解读为造假概率或实测误报率。",
-        "- 前段重搜只比较生成器、种子、起点和滤波类型。全序列已用于初筛，后段不是独立盲测。",
+        "- **单轴吻合**：散点只有一个坐标与随机流吻合。多见于分类图为避免重叠加的随机抖动。",
+        f"- 随机流阈值为 10^{THRESHOLD:g}。",
+        "- 前段重搜只比较生成器、种子、起点和滤波类型。",
         "",
     ]
     return "\n".join(out)
@@ -397,7 +393,7 @@ def main(argv=None):
     errors = sum(bool(d["error"]) for d in report["documents"])
     print(
         f"{len(files)} 个输入，{len(a.reference)} 个对照，读取失败 {errors} 个。"
-        f"随机流命中 {n} 条，其他提示 {checks} 条。报告：{a.out / 'report.md'}"
+        f"随机流命中 {n} 条，其他疑点 {checks} 条。报告：{a.out / 'report.md'}"
     )
     return 2 if errors else 0
 

@@ -95,9 +95,9 @@ def coverage_text(doc, has_reference):
 
     def status(n, rules, unit):
         found = sum(t["rule"] in rules for t in doc["checks"])
-        return f"{n} {unit} / {found} 条提示" if n else "未执行"
+        return f"{n} {unit} / {found} 条疑点" if n else "未执行"
 
-    rng = f"{doc['series']} 条序列 / {len(doc['findings'])} 条提示" if doc["series"] else "未执行"
+    rng = f"{doc['series']} 条序列 / {len(doc['findings'])} 条疑点" if doc["series"] else "未执行"
     lines = [
         "| 检查 | 实际覆盖 |",
         "|---|---|",
@@ -136,8 +136,6 @@ def claim_text(report):
         return []
     lines = [
         "## 指定主张",
-        "",
-        "主张和位置由清单提供。结果只反映展示数字或静态赋值，不验证原文摘录或训练是否实际发生。",
         "",
         "| 输入及位置 | 主张 | 结果 | 对照 | 观察 |",
         "|---|---|---|---|---|",
